@@ -665,12 +665,12 @@ function confirmSheet(msg, ok) {
 // ★ 13 พ.ย. 69 ต้นสั่ง "เพิ่มชื่อระบบให้ด้วย" → + BTG 🏄 โต้คลื่น / 🪤 ยืนไม่อยู่ (ต้องแก้ check constraint ใน Supabase ด้วย · ดู schema.sql)
 // ★ 19 พ.ย. 69 ต้นสั่ง "แก้เว็บ" → + 🌙 0030 · 🪤 หลอกแดก · BTG รวมเป็น 🏄 · V5 (แช่แข็ง) / ยืนไม่อยู่ ซ่อนจากช่องเลือก (ไม้เก่ายังแสดงชื่อ)
 //   คีย์ใหม่ moon/judas + session n30 ต้องรัน SQL ใน schema.sql ก่อน ไม่งั้นขึ้น "ส่งไม่ผ่าน" (ไม้ยังอยู่ในเครื่อง ส่งใหม่เองหลังรัน)
-const SYS = { garand: '🦅 Eagle Pond', surf: '🏄 BTG (โต้คลื่น · EMA Break)', moon: '🌙 0030 ตีครึ่ง', judas: '🪤 หลอกแดก', v5: '🗡 EMA50 V5', trap: '🏄 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
+const SYS = { garand: '🦅 Eagle Pond', surf: '🏄 BTG', moon: '🌙 0030 เที่ยงคืนครึ่ง', judas: '🪤 หลอกแดก', v5: '🗡 EMA50 V5', trap: '🏄 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
 const SYS_PICK = { garand: SYS.garand, surf: SYS.surf, moon: SYS.moon, judas: SYS.judas, manual: SYS.manual };
 // ★ 5 พ.ย. 69 ต้นสั่ง "แก้ตลาดในแอป" → ช่องเลือกเหลือแค่รอบที่เทรดจริง (ลอนดอน · NY) · เช้า/12:30 ลบถาวร = นับเป็น "อื่นๆ"
 //   ไม้เก่าที่บันทึกเป็นเอเชียยังแสดงชื่อเดิมในรายงาน (คีย์ DB เดิม asia/eu/ny/other)
 // ★ 19 พ.ย. 69 รอบเทรดจริง: บ่าย 14–17 (คีย์ eu เดิม) · NY 21:30–23 · ตีครึ่ง 00:30–01:00 (คีย์ใหม่ n30)
-const SES = { asia: 'เอเชีย', eu: 'บ่าย 14–17', ny: 'NY 21:30', n30: 'ตีครึ่ง 00:30', other: 'อื่นๆ' };
+const SES = { asia: 'เอเชีย', eu: 'บ่าย 14–17', ny: 'NY 21:30', n30: 'เที่ยงคืนครึ่ง 00:30', other: 'อื่นๆ' };
 const SES_PICK = { eu: SES.eu, ny: SES.ny, n30: SES.n30, other: 'อื่นๆ' };
 const SIDE = { buy: 'BUY', sell: 'SELL' };
 const OUT = { tp: 'TP', sl: 'SL', manual: 'ปิดเอง', be: 'เท่าทุน' };
