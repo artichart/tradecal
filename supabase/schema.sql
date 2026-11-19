@@ -20,8 +20,8 @@ create table if not exists public.trades (
   time      text,
   pnl       numeric(12,2) not null,
   -- ฟิลด์วิเคราะห์ (ไม่ใส่ก็ได้)
-  system    text check (system in ('garand','v5','manual','surf','trap')),
-  session   text check (session in ('asia','eu','ny','other')),
+  system    text check (system in ('garand','v5','manual','surf','trap','moon','judas')),
+  session   text check (session in ('asia','eu','ny','other','n30')),
   side      text check (side in ('buy','sell')),
   lot       numeric(6,2),
   entry     numeric(10,2),
@@ -77,3 +77,9 @@ alter table public.trades add column if not exists feel_after  text default '';
 -- ★ 13 พ.ย. 69 เพิ่มระบบ BTG (surf/trap) — ตารางที่สร้างไปแล้วต้องรันคู่นี้ใน SQL Editor:
 -- alter table public.trades drop constraint if exists trades_system_check;
 -- alter table public.trades add constraint trades_system_check check (system in ('garand','v5','manual','surf','trap'));
+
+-- ★ 19 พ.ย. 69 เพิ่มระบบ 🌙 0030 (moon) · 🪤 หลอกแดก (judas) · ช่วงเวลาตีครึ่ง (n30) — รันใน SQL Editor ครั้งเดียว:
+alter table public.trades drop constraint if exists trades_system_check;
+alter table public.trades add constraint trades_system_check check (system in ('garand','v5','manual','surf','trap','moon','judas'));
+alter table public.trades drop constraint if exists trades_session_check;
+alter table public.trades add constraint trades_session_check check (session in ('asia','eu','ny','other','n30'));
