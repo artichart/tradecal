@@ -458,8 +458,9 @@ if (sb) {
 async function loadStudents() {
   if (!me) return [];
   const r = await sb.from('coach_students').select('student_id,name').eq('coach_id', me.id).order('name');
-  STUDENTS = r.error ? [] : r.data;   // ยังไม่ได้รัน SQL ส่วนโค้ช = ไม่มีตาราง → ซ่อนเมนู
-  return STUDENTS;
+  const next = r.error ? [] : r.data;   // ยังไม่ได้รัน SQL ส่วนโค้ช = ไม่มีตาราง → ซ่อนเมนู
+  const changed = JSON.stringify(next) !== JSON.stringify(STUDENTS);
+  STUDENTS = next; return changed;
 }
 async function enterView(st) {
   toast('กำลังโหลดไม้ของ ' + (st.name || 'ลูกศิษย์') + '…');
@@ -957,7 +958,8 @@ function renderAna() {
 
 /* ---------- settings ---------- */
 function renderSet() {
-  if (STUDENTS === null && me) loadStudents().then(() => { if (tab === 'set' && STUDENTS.length) renderSet(); });
+  // โหลดรายชื่อใหม่ทุกครั้งที่เปิด Settings (ผูกลูกศิษย์ใหม่ใน Supabase แล้วเห็นทันที ไม่ต้องปิดแอป)
+  if (me) loadStudents().then(ch => { if (ch && tab === 'set') renderSet(); }).catch(() => {});
   if (VIEW) {
     $('#v-set').innerHTML = `<h2 class="center" style="margin:4px 0 6px;font-size:26px">Settings</h2>${coachHtml()}
       <div class="list" style="margin-top:12px"><button class="li" id="exCsv"><span>Export CSV ของ ${esc(VIEW.name)}<small>ไม้ทั้งหมดของลูกศิษย์ · เปิดใน Excel ได้</small></span><span class="chev">›</span></button>
