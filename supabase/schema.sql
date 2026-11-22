@@ -83,3 +83,38 @@ alter table public.trades drop constraint if exists trades_system_check;
 alter table public.trades add constraint trades_system_check check (system in ('garand','v5','manual','surf','trap','moon','judas'));
 alter table public.trades drop constraint if exists trades_session_check;
 alter table public.trades add constraint trades_session_check check (session in ('asia','eu','ny','other','n30'));
+
+-- ---------- ★ 22 พ.ย. 69 โค้ชดูไม้ลูกศิษย์ (อ่านอย่างเดียว · รันซ้ำได้) ----------
+-- โค้ชเห็นเฉพาะลูกศิษย์ที่ผูกไว้ในตาราง coach_students · ผูก/เลิกผูกทำใน SQL Editor เท่านั้น (แอปเขียนตารางนี้ไม่ได้)
+-- ลูกศิษย์เห็นแถวของตัวเองในตารางนี้ (รู้ว่าใครดูได้) · โค้ชแก้/ลบไม้ลูกศิษย์ไม่ได้ (policy เป็น select อย่างเดียว)
+create table if not exists public.coach_students (
+  coach_id   uuid not null references auth.users on delete cascade,
+  student_id uuid not null references auth.users on delete cascade,
+  name       text not null default '',
+  primary key (coach_id, student_id)
+);
+alter table public.coach_students enable row level security;
+drop policy if exists cs_read on public.coach_students;
+create policy cs_read on public.coach_students for select to authenticated using (coach_id = auth.uid() or student_id = auth.uid());
+
+create or replace function public.is_my_student(s text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.coach_students where coach_id = auth.uid() and student_id::text = s)
+$$;
+
+drop policy if exists coach_read on public.accounts;
+drop policy if exists coach_read on public.trades;
+drop policy if exists coach_read on public.prefs;
+create policy coach_read on public.accounts for select to authenticated using (public.is_my_student(user_id::text));
+create policy coach_read on public.trades   for select to authenticated using (public.is_my_student(user_id::text));
+create policy coach_read on public.prefs    for select to authenticated using (public.is_my_student(user_id::text));
+drop policy if exists charts_coach_read on storage.objects;
+create policy charts_coach_read on storage.objects for select to authenticated
+  using (bucket_id = 'charts' and public.is_my_student((storage.foldername(name))[1]));
+
+-- ผูกลูกศิษย์ (แก้อีเมล 2 จุด + ชื่อเล่น แล้วรัน):
+-- insert into public.coach_students (coach_id, student_id, name)
+-- select c.id, s.id, 'ชื่อเล่น' from auth.users c, auth.users s
+-- where c.email = 'อีเมลโค้ช' and s.email = 'อีเมลลูกศิษย์'
+-- on conflict (coach_id, student_id) do update set name = excluded.name;
+-- เลิกผูก: delete from public.coach_students where student_id = (select id from auth.users where email = 'อีเมลลูกศิษย์');

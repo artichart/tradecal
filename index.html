@@ -188,6 +188,8 @@ svg text{fill:var(--mute);font-size:10px}
 .toast.on{opacity:1}
 .sync{border:0;background:none;font-size:12px;font-weight:600;color:var(--mute);vertical-align:3px;padding:2px 4px}
 .sync.bad{color:var(--gold)}
+.viewbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#3a3113;color:var(--gold);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-weight:600;font-size:14px}
+.viewbar button{border:0;border-radius:10px;background:var(--gold);color:#0b0f18;font-weight:700;padding:7px 12px;font-size:14px;flex:none}
 .cloud{padding:16px}
 .cloud .fld{margin-bottom:10px}
 .cloud .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -209,6 +211,7 @@ svg text{fill:var(--mute);font-size:10px}
     <h1>Trade<b>Cal</b> <button class="sync" id="syncDot" aria-label="สถานะคลาวด์"></button></h1>
     <div class="cur" id="curSw"><button data-c="THB">฿ THB</button><button data-c="USD">$ USD</button></div>
   </div>
+  <div class="viewbar" id="viewBar" hidden></div>
 
   <!-- ===== Calendar ===== -->
   <section class="view on" id="v-cal">
@@ -256,7 +259,10 @@ function defState() {
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || defState(); } catch (e) { S = defState(); }
 S = Object.assign(defState(), S); S.set = Object.assign(defState().set, S.set);
+// ★ 22 พ.ย. 69 โหมดโค้ช: VIEW = ลูกศิษย์ที่กำลังดู · S ถูกสลับเป็นข้อมูลลูกศิษย์ชั่วคราว (MYS = ของเรา) · ห้ามเขียนอะไรลงเครื่อง/คลาวด์
+let VIEW = null, MYS = null, STUDENTS = null;
 const save = () => {
+  if (VIEW) return;
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('บันทึกไม่ได้: พื้นที่เต็ม'); }
   if (S.cloudUser) { Q.p = true; saveQ(); soon(); }
 };
@@ -275,10 +281,10 @@ async function imgPut(id, blob) { imgMiss.delete(id); const d = await idb(); ret
 async function imgLocal(id) { const d = await idb(); return new Promise(res => { const q = d.transaction('img').objectStore('img').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }
 // เครื่องนี้ไม่มีภาพ (เช่นเปิดจากเครื่องใหม่) → โหลดจากคลาวด์แล้วเก็บไว้
 async function imgGet(id) {
-  const b = await imgLocal(id); if (b || !me) return b;
-  const r = await sb.storage.from('charts').download(`${me.id}/${id}.jpg`);
+  const b = VIEW ? null : await imgLocal(id); if (b || !me) return b;
+  const r = await sb.storage.from('charts').download(`${VIEW ? VIEW.id : me.id}/${id}.jpg`);
   if (r.error || !r.data) return null;
-  imgPut(id, r.data).catch(() => {}); return r.data;
+  if (!VIEW) imgPut(id, r.data).catch(() => {}); return r.data;
 }
 // ★ 6 พ.ย. 69 ต้นขอ "เพิ่มรูปได้ซัก 3 รูป" → ช่อง 0 = <id> (เหมือนเดิม · ไม้เก่าใช้ได้) · ช่อง 1–2 = <id>_1 · <id>_2
 //   คลาวด์ยังเก็บ img = true/false อย่างเดียว (ไม่ต้องแก้ schema) · เครื่องใหม่ลองโหลดครบ 3 ช่อง · ช่องที่ไม่มีจำไว้ไม่ถามซ้ำ
@@ -324,7 +330,7 @@ let Q; try { Q = JSON.parse(localStorage.getItem(QKEY)); } catch (e) { Q = null;
 Q = Object.assign(emptyQ(), Q || {});
 const saveQ = () => { try { localStorage.setItem(QKEY, JSON.stringify(Q)); } catch (e) {} };
 function addQ(k, id) {
-  if (!S.cloudUser) return;
+  if (VIEW || !S.cloudUser) return;
   if (k === 'img') Q.dimg = Q.dimg.filter(x => x !== id);
   if (!Q[k].includes(id)) Q[k].push(id); saveQ(); soon();
 }
@@ -354,16 +360,17 @@ const fromRow = r => {
   return t;
 };
 const ok = async p => { const r = await p; if (r.error) throw r.error; return r; };
-async function fetchAll(tb) {
+// ต้องกรอง user_id เสมอ: บัญชีโค้ชอ่านไม้ลูกศิษย์ได้ (policy coach_read) ถ้าไม่กรองไม้ลูกศิษย์จะปนเข้ามาในของเรา
+async function fetchAll(tb, who) {
   let out = [];
-  for (let i = 0; ; i += 1000) { const r = await ok(sb.from(tb).select('*').range(i, i + 999)); out = out.concat(r.data); if (r.data.length < 1000) return out; }
+  for (let i = 0; ; i += 1000) { const r = await ok(sb.from(tb).select('*').eq('user_id', who).order('id').range(i, i + 999)); out = out.concat(r.data); if (r.data.length < 1000) return out; }
 }
 
 let soonH = null, flushing = false;
 const soon = () => { clearTimeout(soonH); soonH = setTimeout(flush, 800); };
 const taken = (k, ids) => { Q[k] = Q[k].filter(x => !ids.includes(x)); saveQ(); };
 async function flush() {
-  if (!me || flushing || !qLen()) return syncDot();
+  if (VIEW || !me || flushing || !qLen()) return syncDot();
   if (!navigator.onLine) { syncMsg = 'ออฟไลน์ · รอส่ง'; return syncDot(); }
   flushing = true; syncDot();
   try {
@@ -384,11 +391,11 @@ async function flush() {
       if (b) await ok(sb.storage.from('charts').upload(`${me.id}/${id}.jpg`, b, { upsert: true, contentType: 'image/jpeg' }));
       taken('img', [id]);
     }
-    ids = Q.dt.slice(); if (ids.length) await ok(sb.from('trades').delete().in('id', ids)); taken('dt', ids);
+    ids = Q.dt.slice(); if (ids.length) await ok(sb.from('trades').delete().eq('user_id', me.id).in('id', ids)); taken('dt', ids);
     ids = Q.dimg.filter(id => !Q.img.includes(id));
     if (ids.length) await ok(sb.storage.from('charts').remove(ids.map(id => `${me.id}/${id}.jpg`)));
     taken('dimg', ids);
-    ids = Q.da.slice(); if (ids.length) await ok(sb.from('accounts').delete().in('id', ids)); taken('da', ids);
+    ids = Q.da.slice(); if (ids.length) await ok(sb.from('accounts').delete().eq('user_id', me.id).in('id', ids)); taken('da', ids);
     if (Q.p) {
       Q.p = false; saveQ();
       try { await ok(sb.from('prefs').upsert({ user_id: me.id, goals: S.goals, set: S.set, updated_at: new Date().toISOString() })); }
@@ -400,11 +407,11 @@ async function flush() {
   if (qLen() && !syncMsg) soon();
 }
 async function pull() {
-  if (!me) return;
+  if (!me || VIEW) return;
   try {
     const [ca, ct, pr] = await Promise.all([
-      ok(sb.from('accounts').select('*')).then(r => r.data), fetchAll('trades'),
-      ok(sb.from('prefs').select('*').maybeSingle()).then(r => r.data)]);
+      ok(sb.from('accounts').select('*').eq('user_id', me.id)).then(r => r.data), fetchAll('trades', me.id),
+      ok(sb.from('prefs').select('*').eq('user_id', me.id).maybeSingle()).then(r => r.data)]);
     const first = S.cloudUser !== me.id;
     if (first) { S.cloudUser = me.id; Q = emptyQ(); }
     const merge = (cloud, local, qk, dq) => {
@@ -438,11 +445,53 @@ function syncDot() {
 if (sb) {
   sb.auth.onAuthStateChange((ev, s) => {
     const u = s ? s.user : null; const was = me && me.id;
+    if (VIEW && (!u || u.id !== was)) exitView(false);
+    if (!u || u.id !== was) STUDENTS = null;
     me = u; if (u && u.id !== was) setTimeout(pull, 0);
     if (!u) syncDot();
   });
   addEventListener('online', () => { syncMsg = ''; flush(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) pull(); });
+}
+
+/* ---------- โหมดโค้ช: ดูไม้ลูกศิษย์ (อ่านอย่างเดียว) ---------- */
+async function loadStudents() {
+  if (!me) return [];
+  const r = await sb.from('coach_students').select('student_id,name').eq('coach_id', me.id).order('name');
+  STUDENTS = r.error ? [] : r.data;   // ยังไม่ได้รัน SQL ส่วนโค้ช = ไม่มีตาราง → ซ่อนเมนู
+  return STUDENTS;
+}
+async function enterView(st) {
+  toast('กำลังโหลดไม้ของ ' + (st.name || 'ลูกศิษย์') + '…');
+  try {
+    const [ca, ct, pr] = await Promise.all([
+      ok(sb.from('accounts').select('*').eq('user_id', st.student_id)).then(r => r.data), fetchAll('trades', st.student_id),
+      ok(sb.from('prefs').select('*').eq('user_id', st.student_id).maybeSingle()).then(r => r.data)]);
+    if (!VIEW) MYS = S;
+    VIEW = { id: st.student_id, name: st.name || 'ลูกศิษย์' };
+    const accounts = ca.map(r => ({ id: r.id, name: r.name, cur: r.cur }));
+    S = { accounts: accounts.length ? accounts : defState().accounts, acc: 'all', trades: ct.map(fromRow),
+      goals: (pr && pr.goals) || {}, set: Object.assign({}, MYS.set) };   // ใช้การแสดงผล (฿/$ อัตรา) ของโค้ช
+    imgMiss.clear(); tab = 'cal'; dayKey = null; mode = 'month'; cursor = new Date();
+    render(); window.scrollTo(0, 0);
+    toast(`${VIEW.name}: ${S.trades.length} ไม้`);
+  } catch (e) { toast('โหลดไม่ได้: ' + (e.message || e)); }
+}
+function exitView(go = true) {
+  if (!VIEW) return;
+  S = MYS; MYS = null; VIEW = null; imgMiss.clear(); dayKey = null;
+  if (go) { tab = 'set'; render(); flush(); pull(); }
+}
+function viewBar() {
+  const b = $('#viewBar'); b.hidden = !VIEW;
+  if (!VIEW) return;
+  b.innerHTML = `<span>👀 ไม้ของ ${esc(VIEW.name)} · ดูอย่างเดียว</span><button id="vbOut">กลับของฉัน</button>`;
+  $('#vbOut').onclick = () => exitView();
+}
+function coachHtml() {
+  if (!STUDENTS || !STUDENTS.length) return '';
+  return `<div class="grp">ลูกศิษย์ (โค้ชดูไม้ · อ่านอย่างเดียว)</div>
+    <div class="list" id="stuList">${STUDENTS.map(s => `<button class="li" data-stu="${s.student_id}"><span>👀 ${esc(s.name || 'ลูกศิษย์')}<small>${VIEW && VIEW.id === s.student_id ? 'กำลังดูอยู่' : 'แตะเพื่อดูปฏิทิน ไม้ ภาพ และสถิติ'}</small></span><span class="chev">›</span></button>`).join('')}</div>`;
 }
 
 /* ---------- money ---------- */
@@ -504,7 +553,7 @@ function goalCard(key, label, total) {
   const gv = g ? conv(g.amt, g.cur) : 0;
   const pct = gv > 0 ? Math.max(0, Math.min(100, total / gv * 100)) : 0;
   return `<div class="card">
-    <div class="lbl">${label}<button class="edit" data-goal="${key}" aria-label="ตั้งเป้า">✎</button></div>
+    <div class="lbl">${label}${VIEW ? '' : `<button class="edit" data-goal="${key}" aria-label="ตั้งเป้า">✎</button>`}</div>
     <div class="bar${total < 0 ? ' neg' : ''}"><i style="width:${total < 0 ? 100 : pct}%;${total < 0 ? 'opacity:.35' : ''}"></i></div>
     <div class="goalrow num"><span class="${cls(total)}">${money(total)}</span><span class="${gv ? 'pos' : 'mute'}">${gv ? money(gv) : 'ยังไม่ตั้ง'}</span></div>
   </div>`;
@@ -605,7 +654,7 @@ async function renderDay() {
   const v = $('#v-day');
   v.innerHTML = `
     <div class="daytop"><button class="back" id="dayBack" aria-label="กลับ">‹</button><h2>${MON[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}</h2></div>
-    <div class="card" style="margin-bottom:12px"><div class="lbl">Intraday PnL (${list.length})${list.length ? '<button class="lnk del" id="dayClear">ลบทั้งวัน</button>' : ''}</div>
+    <div class="card" style="margin-bottom:12px"><div class="lbl">Intraday PnL (${list.length})${list.length && !VIEW ? '<button class="lnk del" id="dayClear">ลบทั้งวัน</button>' : ''}</div>
       <div class="big num ${cls(net)}">${money(net)}</div></div>
     <div class="cards">
       <div class="card"><div class="lbl pos">กำไร (${pw.length})</div><div class="big num pos" style="font-size:26px">${money(pw.reduce((a, b) => a + b, 0))}</div></div>
@@ -613,14 +662,14 @@ async function renderDay() {
     </div>
     <h3 style="font-size:22px;margin:6px 2px 12px">ไม้ของวันนี้</h3>
     <div id="trList">${list.length ? '' : '<p class="empty">ยังไม่มีไม้วันนี้ จดทุกไม้ที่เข้า ทั้งกำไรและขาดทุน เพื่อให้ Win rate, Profit factor และ Expectancy คิดจากของจริง</p>'}</div>
-    <button class="btn" id="addTr">เพิ่มไม้</button>`;
+    ${VIEW ? '' : '<button class="btn" id="addTr">เพิ่มไม้</button>'}`;
   const box = $('#trList');
   for (const t of list) {
     const a = accOf(t.acc), val = tVal(t);
     const showAcc = S.accounts.length > 1;
     const div = document.createElement('div'); div.className = 'tr';
     div.innerHTML = `<div class="h"><span class="t num">${t.time}${showAcc ? ` · <span class="mute">${esc(a.name)}</span>` : ''}</span>
-        <span><button class="lnk" data-edit="${t.id}">แก้</button><button class="lnk del" data-del="${t.id}">ลบ</button></span></div>
+        ${VIEW ? '' : `<span><button class="lnk" data-edit="${t.id}">แก้</button><button class="lnk del" data-del="${t.id}">ลบ</button></span>`}</div>
       <div class="amt num ${cls(val)}">${money(val, { sign: true })}${a.cur !== S.set.disp && !S.set.hide ? ` <span class="mute" style="font-size:13px;font-weight:500">(${a.cur === 'THB' ? '฿' : '$'}${Math.abs(t.pnl).toLocaleString()})</span>` : ''}</div>
       ${tagLine(t)}
       ${t.note ? `<div class="txt"><b>โน้ต:</b> ${esc(t.note)}</div>` : ''}
@@ -630,6 +679,7 @@ async function renderDay() {
     if (t.img) imgsGet(t.id).then(bs => { for (const b of bs) if (b) { const im = document.createElement('img'); im.src = URL.createObjectURL(b); im.alt = 'ภาพไม้'; im.onclick = () => showFull(im.src); div.appendChild(im); } });
   }
   $('#dayBack').onclick = () => { dayKey = null; render(); };
+  if (VIEW) return;
   $('#addTr').onclick = () => tradeForm(null);
   const clr = $('#dayClear');
   if (clr) clr.onclick = () => confirmSheet(`ลบไม้ทั้ง ${list.length} ไม้ของวันนี้?`, async () => {
@@ -907,11 +957,21 @@ function renderAna() {
 
 /* ---------- settings ---------- */
 function renderSet() {
+  if (STUDENTS === null && me) loadStudents().then(() => { if (tab === 'set' && STUDENTS.length) renderSet(); });
+  if (VIEW) {
+    $('#v-set').innerHTML = `<h2 class="center" style="margin:4px 0 6px;font-size:26px">Settings</h2>${coachHtml()}
+      <div class="list" style="margin-top:12px"><button class="li" id="exCsv"><span>Export CSV ของ ${esc(VIEW.name)}<small>ไม้ทั้งหมดของลูกศิษย์ · เปิดใน Excel ได้</small></span><span class="chev">›</span></button>
+      <button class="li" id="vOut" style="color:var(--accent)">← กลับไปข้อมูลของฉัน</button></div>
+      <p class="note">โหมดดูอย่างเดียว: แก้ ลบ หรือเพิ่มไม้ของลูกศิษย์ไม่ได้ · ไม่มีอะไรถูกบันทึกลงเครื่องนี้</p>`;
+    $('#exCsv').onclick = exportCsv; $('#vOut').onclick = () => exitView();
+    bindStu(); return;
+  }
   const sw = (id, on) => `<label class="sw"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span></span></label>`;
   $('#v-set').innerHTML = `
     <h2 class="center" style="margin:4px 0 6px;font-size:26px">Settings</h2>
     <div class="grp">คลาวด์</div>
     <div class="list" id="cloudBox">${cloudHtml()}</div>
+    ${coachHtml()}
     <div class="grp">ทั่วไป</div>
     <div class="list">
       <div class="li">แสดงจำนวนไม้ในปฏิทิน ${sw('sCount', S.set.showCount)}</div>
@@ -935,7 +995,7 @@ function renderSet() {
       <button class="li" id="exCsv"><span>Export CSV<small>เปิดใน Excel / Google Sheets ได้</small></span><span class="chev">›</span></button>
     </div>
     <p class="note">${S.cloudUser ? 'ไม้และภาพเก็บทั้งในเครื่องและบนคลาวด์ (Supabase) เปิดจากเครื่องไหนก็เห็นเหมือนกันเมื่อล็อกอินบัญชีเดียวกัน · ไม่มีเน็ตก็จดได้ ระบบจะส่งขึ้นให้เองเมื่อกลับมาออนไลน์' : 'ตอนนี้ข้อมูลอยู่ในเครื่องนี้เท่านั้น ถ้าล้างข้อมูล Safari หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ล็อกอินคลาวด์ด้านบนเพื่อเก็บไว้ออนไลน์'} · บน iPhone ให้เปิดจากไอคอนหน้าจอโฮมเสมอ</p>`;
-  bindCloud();
+  bindCloud(); bindStu();
   $('#sCount').onchange = e => { S.set.showCount = e.target.checked; save(); };
   $('#sHide').onchange = e => { S.set.hide = e.target.checked; save(); };
   $('#sWk').onchange = e => { S.set.weekends = e.target.checked; save(); };
@@ -946,6 +1006,10 @@ function renderSet() {
   $('#exJson').onclick = exportJson;
   $('#imJson').onchange = importJson;
   $('#exCsv').onclick = exportCsv;
+}
+function bindStu() {
+  const l = $('#stuList'); if (!l) return;
+  l.onclick = e => { const b = e.target.closest('[data-stu]'); if (b) enterView(STUDENTS.find(s => s.student_id === b.dataset.stu)); };
 }
 function cloudHtml() {
   if (!sb) return '<div class="li"><span>โหลดไลบรารีคลาวด์ไม่ได้<small>ต่อเน็ตแล้วเปิดแอปใหม่</small></span></div>';
@@ -1054,7 +1118,7 @@ function exportCsv() {
   [...S.trades].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
     .forEach(t => { const a = accOf(t.acc); rows.push([t.date, t.time, a.name, a.cur, t.pnl, ...TCOLS.map(c => t[c]), t.note, ...FEEL.map(c => t[c] || ''), t.lesson]); });
   const csv = '﻿' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-  download(`tradecal-${todayK()}.csv`, new Blob([csv], { type: 'text/csv' }));
+  download(`tradecal-${VIEW ? VIEW.name + '-' : ''}${todayK()}.csv`, new Blob([csv], { type: 'text/csv' }));
 }
 
 /* ---------- wiring ---------- */
@@ -1066,6 +1130,7 @@ function bindCur(sel) {
   });
 }
 function render() {
+  viewBar();
   bindCur('#curSw');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   const show = id => document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
