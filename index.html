@@ -665,19 +665,21 @@ function confirmSheet(msg, ok) {
 // ★ 13 พ.ย. 69 ต้นสั่ง "เพิ่มชื่อระบบให้ด้วย" → + BTG 🏄 โต้คลื่น / 🪤 ยืนไม่อยู่ (ต้องแก้ check constraint ใน Supabase ด้วย · ดู schema.sql)
 // ★ 19 พ.ย. 69 ต้นสั่ง "แก้เว็บ" → + 🌙 0030 · 🪤 หลอกแดก · BTG รวมเป็น 🏄 · V5 (แช่แข็ง) / ยืนไม่อยู่ ซ่อนจากช่องเลือก (ไม้เก่ายังแสดงชื่อ)
 //   คีย์ใหม่ moon/judas + session n30 ต้องรัน SQL ใน schema.sql ก่อน ไม่งั้นขึ้น "ส่งไม่ผ่าน" (ไม้ยังอยู่ในเครื่อง ส่งใหม่เองหลังรัน)
-const SYS = { garand: '🦅 Eagle Pond', surf: '🏄 BTG', moon: '🌙 0030 เที่ยงคืนครึ่ง', judas: '🪤 หลอกแดก', v5: '🗡 EMA50 V5', trap: '🏄 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
-const SYS_PICK = { garand: SYS.garand, surf: SYS.surf, v5: SYS.v5, moon: SYS.moon, judas: SYS.judas, manual: SYS.manual };   // ★ 19 พ.ย. 69 22:52 ต้นขอ V5 กลับ (ดาบยังใช้จริง)
+// ★ 22 พ.ย. 69 ชื่อตรงกับ 4 สคริปต์ที่ใช้จริงบน TV (Night Watch FX · BTG EMA50 · V5 · Midnight030) · หลอกแดกเลิกใช้ = ซ่อนจากช่องเลือก
+const SYS = { garand: '🔥 Night Watch FX', surf: '🏄 BTG EMA50', moon: '🌙 Midnight030', judas: '🪤 หลอกแดก (เลิกใช้)', v5: '🗡 EMA50 Lightsaber V5', trap: '🪤 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
+const SYS_PICK = { garand: SYS.garand, surf: SYS.surf, v5: SYS.v5, moon: SYS.moon, manual: SYS.manual };
 // ★ 5 พ.ย. 69 ต้นสั่ง "แก้ตลาดในแอป" → ช่องเลือกเหลือแค่รอบที่เทรดจริง (ลอนดอน · NY) · เช้า/12:30 ลบถาวร = นับเป็น "อื่นๆ"
 //   ไม้เก่าที่บันทึกเป็นเอเชียยังแสดงชื่อเดิมในรายงาน (คีย์ DB เดิม asia/eu/ny/other)
 // ★ 19 พ.ย. 69 รอบเทรดจริง: บ่าย 14–17 (คีย์ eu เดิม) · NY 21:30–23 · ตีครึ่ง 00:30–01:00 (คีย์ใหม่ n30)
 const SES = { asia: 'เอเชีย', eu: 'บ่าย 14–17', ny: 'NY 21:30', n30: 'เที่ยงคืนครึ่ง 00:30', other: 'อื่นๆ' };
-const SES_PICK = { eu: SES.eu, ny: SES.ny, n30: SES.n30, other: 'อื่นๆ' };
+// ★ 22 พ.ย. 69 รอบบ่ายถอดถาวร (21 พ.ย.) → ช่องเลือกเหลือ NY · 00:30 · ไม้เก่าที่เป็นบ่ายยังแสดงชื่อเดิม
+const SES_PICK = { ny: SES.ny, n30: SES.n30, other: 'อื่นๆ' };
 const SIDE = { buy: 'BUY', sell: 'SELL' };
 const OUT = { tp: 'TP', sl: 'SL', manual: 'ปิดเอง', be: 'เท่าทุน' };
 // เวลาไทย (Eagle Pond): ลอนดอน 14:50–17 · NY 21:30–23 → เผื่อ: 14:00–17:59 ลอนดอน · 20:00 ขึ้นไป NY · นอกนั้น อื่นๆ
 function guessSes(hhmm) {
   const h = +String(hhmm).slice(0, 2);
-  return h >= 14 && h < 18 ? 'eu' : h >= 20 ? 'ny' : h < 2 ? 'n30' : 'other';
+  return h >= 20 ? 'ny' : h < 2 ? 'n30' : 'other';
 }
 const opts = (map, v) => `<option value="">—</option>` + Object.entries(map).map(([k, l]) => `<option value="${k}"${v === k ? ' selected' : ''}>${l}</option>`).join('');
 function tagLine(t) {
@@ -711,7 +713,7 @@ function tradeForm(t) {
     <div class="sub">สำหรับวิเคราะห์ (ไม่ใส่ก็ได้)</div>
     <div class="f2">
       <div class="fld"><label for="fsys">ระบบ</label><select id="fsys">${opts(SYS_PICK[f.system] || !f.system ? SYS_PICK : { ...SYS_PICK, [f.system]: SYS[f.system] }, f.system)}</select></div>
-      <div class="fld"><label for="fses">ช่วงเวลา</label><select id="fses">${opts(f.session === 'asia' ? SES : SES_PICK, f.session)}</select></div>
+      <div class="fld"><label for="fses">ช่วงเวลา</label><select id="fses">${opts(SES_PICK[f.session] || !f.session ? SES_PICK : { ...SES_PICK, [f.session]: SES[f.session] }, f.session)}</select></div>
     </div>
     <div class="f2">
       <div class="fld"><label for="fside">ฝั่ง</label><select id="fside">${opts(SIDE, f.side)}</select></div>
