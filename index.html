@@ -209,7 +209,6 @@ svg text{fill:var(--mute);font-size:10px}
 <main>
   <div class="top">
     <h1>Trade<b>Cal</b> <button class="sync" id="syncDot" aria-label="สถานะคลาวด์"></button></h1>
-    <div class="cur" id="curSw"><button data-c="R">R</button><button data-c="THB">฿ THB</button><button data-c="USD">$ USD</button></div>
   </div>
   <div class="viewbar" id="viewBar" hidden></div>
 
@@ -249,16 +248,17 @@ const KEY = 'tradecal.v1';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function defState() {
   return {
-    accounts: [{ id: 'main', name: 'บัญชีหลัก', cur: 'USD' }],
+    accounts: [{ id: 'main', name: 'บัญชีหลัก', cur: 'R' }],
     acc: 'all',
     trades: [],
     goals: {},
-    set: { disp: 'USD', fx: 33, rUsd: 50, showCount: false, hide: false, weekends: false }
+    set: { disp: 'R', fx: 33, rUsd: 50, showCount: false, hide: false, weekends: false }
   };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || defState(); } catch (e) { S = defState(); }
 S = Object.assign(defState(), S); S.set = Object.assign(defState().set, S.set);
+S.set.disp = 'R';   // ★ 29 พ.ย. 69 ต้นสั่ง: เอาบาท/ดอลออก · แสดงเป็น R อย่างเดียว (ไม้เก่าที่เก็บเป็นเงิน แปลงด้วย 1R / อัตรา)
 // ★ 22 พ.ย. 69 โหมดโค้ช: VIEW = ลูกศิษย์ที่กำลังดู · S ถูกสลับเป็นข้อมูลลูกศิษย์ชั่วคราว (MYS = ของเรา) · ห้ามเขียนอะไรลงเครื่อง/คลาวด์
 let VIEW = null, MYS = null, STUDENTS = null;
 const save = () => {
@@ -426,7 +426,7 @@ async function pull() {
     S.accounts = merge(ca.map(r => ({ id: r.id, name: r.name, cur: r.cur })), S.accounts, 'a', 'da');
     S.trades = merge(ct.map(fromRow), S.trades, 't', 'dt');
     if (!S.accounts.length) { S.accounts = defState().accounts; addQ('a', 'main'); }
-    if (pr && !first && !Q.p) { S.goals = pr.goals || {}; S.set = Object.assign(defState().set, pr.set); }
+    if (pr && !first && !Q.p) { S.goals = pr.goals || {}; S.set = Object.assign(defState().set, pr.set); S.set.disp = 'R'; }
     else Q.p = true;
     if (S.acc !== 'all' && !S.accounts.some(a => a.id === S.acc)) S.acc = 'all';
     localStorage.setItem(KEY, JSON.stringify(S)); saveQ();
@@ -505,6 +505,8 @@ function conv(v, from) {
   return to === 'R' ? usd / rUsd() : to === 'THB' ? usd * S.set.fx : usd;
 }
 const tVal = t => conv(t.pnl, accOf(t.acc).cur);
+const toR = (v, cur) => cur === 'R' ? v : (cur === 'THB' ? v / S.set.fx : v) / rUsd();
+const fromR = (r, cur) => cur === 'R' ? r : cur === 'THB' ? r * rUsd() * S.set.fx : r * rUsd();
 function money(v, opt = {}) {
   if (S.set.hide) return '••••';
   const thb = S.set.disp === 'THB', isR = S.set.disp === 'R';
@@ -548,7 +550,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 function accSelect(id) {
   return `<select class="pill" id="${id}">
     <option value="all"${S.acc === 'all' ? ' selected' : ''}>ทุกบัญชี</option>
-    ${S.accounts.map(a => `<option value="${a.id}"${S.acc === a.id ? ' selected' : ''}>${esc(a.name)} (${a.cur === 'THB' ? '฿' : a.cur === 'R' ? 'R' : '$'})</option>`).join('')}
+    ${S.accounts.map(a => `<option value="${a.id}"${S.acc === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}
   </select>`;
 }
 function bindAcc(id) { const el = document.getElementById(id); if (el) el.onchange = () => { S.acc = el.value; save(); render(); }; }
@@ -675,7 +677,7 @@ async function renderDay() {
     const div = document.createElement('div'); div.className = 'tr';
     div.innerHTML = `<div class="h"><span class="t num">${t.time}${showAcc ? ` · <span class="mute">${esc(a.name)}</span>` : ''}</span>
         ${VIEW ? '' : `<span><button class="lnk" data-edit="${t.id}">แก้</button><button class="lnk del" data-del="${t.id}">ลบ</button></span>`}</div>
-      <div class="amt num ${cls(val)}">${money(val, { sign: true })}${a.cur !== S.set.disp && !S.set.hide ? ` <span class="mute" style="font-size:13px;font-weight:500">(${a.cur === 'R' ? Math.abs(t.pnl) + 'R' : (a.cur === 'THB' ? '฿' : '$') + Math.abs(t.pnl).toLocaleString()})</span>` : ''}</div>
+      <div class="amt num ${cls(val)}">${money(val, { sign: true })}</div>
       ${tagLine(t)}
       ${t.note ? `<div class="txt"><b>โน้ต:</b> ${esc(t.note)}</div>` : ''}
       ${FEELQ.filter(([k]) => t[k]).map(([k, , , short]) => `<div class="txt"><b>${short}:</b> ${esc(t[k])}</div>`).join('')}
@@ -758,12 +760,12 @@ function tradeForm(t) {
   openSheet(`<div class="sh"><h3>${isNew ? 'ไม้ใหม่' : 'แก้ไม้'} · ${d.getDate()} ${MON3[d.getMonth()]} ${d.getFullYear()}</h3><button class="x" id="fx" aria-label="ปิด">×</button></div>
     <div class="pl"><button class="p" id="sp">กำไร</button><button class="l" id="sl">ขาดทุน</button></div>
     <div class="f2">
-      <div class="fld"><label for="famt">P&amp;L (<span id="fcur"></span>)</label><input id="famt" type="number" inputmode="decimal" step="any" min="0" placeholder="0.00" value="${t ? Math.abs(t.pnl) : ''}"></div>
+      <div class="fld"><label for="famt">ผล (R)</label><input id="famt" type="number" inputmode="decimal" step="any" min="0" placeholder="1.5" value="${t ? +Math.abs(toR(t.pnl, accOf(t.acc).cur)).toFixed(2) : ''}"></div>
       <div class="fld"><label for="ftime">เวลา*</label><input id="ftime" type="time" value="${f.time}"></div>
     </div>
     <div class="chips" id="rchips" style="margin:-6px 0 14px">${[[1, 'p'], [1.5, 'p'], [2, 'p'], [1, 'l']].map(([v, sd]) => `<button type="button" data-r="${v}" data-sd="${sd}" style="font-size:15px;padding:8px 14px">${sd === 'l' ? '−' : '+'}${v}R</button>`).join('')}</div>
     <div class="f2">
-      <div class="fld"><label for="facc">บัญชี</label><select id="facc">${S.accounts.map(a => `<option value="${a.id}"${a.id === f.acc ? ' selected' : ''}>${esc(a.name)} (${a.cur})</option>`).join('')}</select></div>
+      <div class="fld"><label for="facc">บัญชี</label><select id="facc">${S.accounts.map(a => `<option value="${a.id}"${a.id === f.acc ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
       <div class="fld"><label for="fdate">วันที่</label><input id="fdate" type="date" value="${f.date}"></div>
     </div>
     <div class="sub">สำหรับวิเคราะห์ (ไม่ใส่ก็ได้)</div>
@@ -795,11 +797,9 @@ function tradeForm(t) {
     <label class="pick" id="fpick">＋ แนบภาพชาร์ต / ใบ MT4 <span class="mute" id="fcnt"></span><input type="file" accept="image/*" multiple id="ffile"></label>
     <button class="btn" id="fsave">บันทึกไม้</button>`);
   const setSide = s => { side = s; $('#sp').classList.toggle('on', s === 'p'); $('#sl').classList.toggle('on', s === 'l'); };
-  const setCur = () => { const c = accOf($('#facc').value).cur; $('#fcur').textContent = c === 'THB' ? 'บาท' : c === 'R' ? 'R' : 'USD'; $('#rchips').style.display = c === 'R' ? '' : 'none'; };
   $('#rchips').querySelectorAll('button').forEach(b => b.onclick = () => { setSide(b.dataset.sd); $('#famt').value = b.dataset.r; $('#rchips').querySelectorAll('button').forEach(x => x.style.borderColor = x === b ? 'var(--accent)' : ''); });
-  setSide(side); setCur();
+  setSide(side);
   $('#sp').onclick = () => setSide('p'); $('#sl').onclick = () => setSide('l');
-  $('#facc').onchange = setCur;
   if (isNew) $('#ftime').onchange = e => { $('#fses').value = guessSes(e.target.value); };
   $('#fx').onclick = closeSheet;
   document.querySelectorAll('.chips').forEach(c => c.querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -824,9 +824,9 @@ function tradeForm(t) {
   };
   $('#fsave').onclick = async () => {
     const amt = parseFloat($('#famt').value);
-    if (!(amt >= 0) || isNaN(amt)) { toast('ใส่จำนวนเงินก่อน'); $('#famt').focus(); return; }
-    f.pnl = side === 'l' ? -amt : amt;
-    f.time = $('#ftime').value || f.time; f.acc = $('#facc').value; f.date = $('#fdate').value || f.date;
+    if (!(amt >= 0) || isNaN(amt)) { toast('ใส่ผลเป็น R ก่อน'); $('#famt').focus(); return; }
+    f.acc = $('#facc').value; { const r = side === 'l' ? -amt : amt, c = accOf(f.acc).cur; f.pnl = c === 'R' ? r : +fromR(r, c).toFixed(2); }
+    f.time = $('#ftime').value || f.time; f.date = $('#fdate').value || f.date;
     f.note = $('#fnote').value.trim(); f.lesson = $('#fles').value.trim();
     for (const [k] of FEELQ) { const v = $('#f_' + k).value.trim(); if (v) f[k] = v; else delete f[k]; }
     const sel = (id, k) => { const v = $(id).value; if (v) f[k] = v; else delete f[k]; };
@@ -853,7 +853,7 @@ function goalForm(key) {
   const g = S.goals[key];
   const isYear = key.length === 4;
   openSheet(`<div class="sh"><h3>ตั้ง${isYear ? 'เป้าปี ' + key : 'เป้าเดือน ' + MON[+key.slice(5) - 1] + ' ' + key.slice(0, 4)}</h3><button class="x" id="gx" aria-label="ปิด">×</button></div>
-    <div class="fld"><label for="gamt">เป้ากำไร (${S.set.disp === 'THB' ? 'บาท' : S.set.disp === 'R' ? 'R' : 'USD'})</label>
+    <div class="fld"><label for="gamt">เป้ากำไร (R)</label>
     <input id="gamt" type="number" inputmode="decimal" min="0" step="any" value="${g ? +conv(g.amt, g.cur).toFixed(2) : ''}" placeholder="0"></div>
     <div style="display:grid;gap:10px"><button class="btn" id="gok">บันทึกเป้า</button>${g ? '<button class="btn ghost" id="gdel">ลบเป้า</button>' : ''}</div>`);
   $('#gx').onclick = closeSheet;
@@ -988,13 +988,12 @@ function renderSet() {
     </div>
     <div class="grp">สกุลเงิน</div>
     <div class="list">
-      <div class="li">แสดงผลเป็น <span class="cur" id="curSw2"><button data-c="R">R</button><button data-c="THB">฿</button><button data-c="USD">$</button></span></div>
-      <div class="li"><span>1R = ? USD<small>ความเสี่ยงต่อไม้ · ใช้แปลง R ↔ เงิน ตอนแสดงผล (lot 0.05 × SL 10 = $50)</small></span><input type="number" id="sR" step="1" min="1" inputmode="decimal" value="${rUsd()}"></div>
-      <div class="li"><span>อัตราแลกเปลี่ยน<small>1 USD = ? บาท · ใช้แปลงตอนแสดงผลเท่านั้น</small></span><input type="number" id="sFx" step="0.01" min="1" inputmode="decimal" value="${S.set.fx}"></div>
+      <div class="li"><span>1R = ? USD<small>ใช้แปลงไม้เก่าที่จดเป็นเงิน → R เท่านั้น (lot 0.05 × SL 10 = $50)</small></span><input type="number" id="sR" step="1" min="1" inputmode="decimal" value="${rUsd()}"></div>
+      ${S.accounts.some(a => a.cur === 'THB') ? `<div class="li"><span>อัตราแลกเปลี่ยน<small>1 USD = ? บาท · ใช้แปลงตอนแสดงผลเท่านั้น</small></span><input type="number" id="sFx" step="0.01" min="1" inputmode="decimal" value="${S.set.fx}"></div>` : ''}
     </div>
     <div class="grp">บัญชีเทรด</div>
     <div class="list" id="accList">
-      ${S.accounts.map(a => `<button class="li" data-acc="${a.id}"><span>${esc(a.name)}<small>${a.cur === 'THB' ? 'บาท (฿)' : a.cur === 'R' ? 'หน่วย R' : 'ดอลลาร์ ($)'} · ${S.trades.filter(t => t.acc === a.id).length} ไม้</small></span><span class="chev">›</span></button>`).join('')}
+      ${S.accounts.map(a => `<button class="li" data-acc="${a.id}"><span>${esc(a.name)}<small>${a.cur === 'R' ? '' : 'ไม้เก่าจดเป็นเงิน · '}${S.trades.filter(t => t.acc === a.id).length} ไม้</small></span><span class="chev">›</span></button>`).join('')}
       <button class="li" id="accAdd" style="color:var(--accent)">＋ เพิ่มบัญชี</button>
     </div>
     <div class="grp">ข้อมูล</div>
@@ -1009,8 +1008,7 @@ function renderSet() {
   $('#sHide').onchange = e => { S.set.hide = e.target.checked; save(); };
   $('#sWk').onchange = e => { S.set.weekends = e.target.checked; save(); };
   $('#sR').onchange = e => { const v = parseFloat(e.target.value); if (v > 0) { S.set.rUsd = v; save(); toast('ตั้ง 1R แล้ว'); } };
-  $('#sFx').onchange = e => { const v = parseFloat(e.target.value); if (v > 0) { S.set.fx = v; save(); toast('ตั้งอัตราแล้ว'); } };
-  bindCur('#curSw2');
+  const sFx = $('#sFx'); if (sFx) sFx.onchange = e => { const v = parseFloat(e.target.value); if (v > 0) { S.set.fx = v; save(); toast('ตั้งอัตราแล้ว'); } };
   $('#accList').onclick = e => { const b = e.target.closest('[data-acc]'); if (b) accForm(b.dataset.acc); };
   $('#accAdd').onclick = () => accForm(null);
   $('#exJson').onclick = exportJson;
@@ -1067,18 +1065,16 @@ function bindCloud() {
   };
 }
 function accForm(id) {
-  const a = id ? accOf(id) : { id: uid(), name: '', cur: 'THB' };
+  const a = id ? accOf(id) : { id: uid(), name: '', cur: 'R' };
   const used = id ? S.trades.filter(t => t.acc === id).length : 0;
   openSheet(`<div class="sh"><h3>${id ? 'แก้บัญชี' : 'บัญชีใหม่'}</h3><button class="x" id="ax" aria-label="ปิด">×</button></div>
-    <div class="fld"><label for="aname">ชื่อบัญชี</label><input id="aname" value="${esc(a.name)}" placeholder="เช่น Exness USD / พอร์ตบาท"></div>
-    <div class="fld"><label for="acur">สกุลเงินของบัญชี</label><select id="acur"><option value="USD"${a.cur === 'USD' ? ' selected' : ''}>ดอลลาร์ (USD)</option><option value="THB"${a.cur === 'THB' ? ' selected' : ''}>บาท (THB)</option><option value="R"${a.cur === 'R' ? ' selected' : ''}>หน่วย R (+1R / −1R)</option></select></div>
-    ${used ? `<p class="note" style="margin:0 0 14px">บัญชีนี้มี ${used} ไม้ ถ้าเปลี่ยนสกุลเงิน ตัวเลขเดิมจะถูกอ่านเป็นสกุลใหม่ (ไม่แปลงให้)</p>` : ''}
+    <div class="fld"><label for="aname">ชื่อบัญชี</label><input id="aname" value="${esc(a.name)}" placeholder="เช่น ONE SHOT"></div>
     <div style="display:grid;gap:10px"><button class="btn" id="aok">บันทึก</button>
     ${id && S.accounts.length > 1 ? `<button class="btn ghost" id="adel" style="color:var(--loss)">ลบบัญชี${used ? ` และไม้ ${used} ไม้` : ''}</button>` : ''}</div>`);
   $('#ax').onclick = closeSheet;
   $('#aok').onclick = () => {
     const nm = $('#aname').value.trim(); if (!nm) { toast('ตั้งชื่อบัญชีก่อน'); return; }
-    a.name = nm; a.cur = $('#acur').value;
+    a.name = nm; if (!used) a.cur = 'R';
     if (!id) S.accounts.push(a);
     addQ('a', a.id);
     save(); closeSheet(); render(); toast('บันทึกแล้ว');
@@ -1141,7 +1137,6 @@ function bindCur(sel) {
 }
 function render() {
   viewBar();
-  bindCur('#curSw');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   const show = id => document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   if (tab === 'cal' && dayKey) { show('v-day'); renderDay(); }
