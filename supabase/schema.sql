@@ -118,3 +118,7 @@ create policy charts_coach_read on storage.objects for select to authenticated
 -- where c.email = 'อีเมลโค้ช' and s.email = 'อีเมลลูกศิษย์'
 -- on conflict (coach_id, student_id) do update set name = excluded.name;
 -- เลิกผูก: delete from public.coach_students where student_id = (select id from auth.users where email = 'อีเมลลูกศิษย์');
+
+-- ---------- 29 พ.ย. 69: บัญชีหน่วย R (+1R / −1R) ----------
+alter table public.accounts drop constraint if exists accounts_cur_check;
+alter table public.accounts add constraint accounts_cur_check check (cur in ('USD','THB','R'));
