@@ -252,12 +252,13 @@ function defState() {
     acc: 'all',
     trades: [],
     goals: {},
-    set: { disp: 'R', fx: 33, rUsd: 50, showCount: false, hide: false, weekends: false }
+    set: { disp: 'R', fx: 33, rUsd: 80, showCount: false, hide: false, weekends: false }
   };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || defState(); } catch (e) { S = defState(); }
 S = Object.assign(defState(), S); S.set = Object.assign(defState().set, S.set);
+if (!S.set.r80) { S.set.rUsd = 80; S.set.r80 = true; }   // ★ 1 ธ.ค. 69 ต้นสั่ง "R = 80$"
 S.set.disp = 'R';   // ★ 29 พ.ย. 69 ต้นสั่ง: เอาบาท/ดอลออก · แสดงเป็น R อย่างเดียว (ไม้เก่าที่เก็บเป็นเงิน แปลงด้วย 1R / อัตรา)
 // ★ 22 พ.ย. 69 โหมดโค้ช: VIEW = ลูกศิษย์ที่กำลังดู · S ถูกสลับเป็นข้อมูลลูกศิษย์ชั่วคราว (MYS = ของเรา) · ห้ามเขียนอะไรลงเครื่อง/คลาวด์
 let VIEW = null, MYS = null, STUDENTS = null;
@@ -426,7 +427,7 @@ async function pull() {
     S.accounts = merge(ca.map(r => ({ id: r.id, name: r.name, cur: r.cur })), S.accounts, 'a', 'da');
     S.trades = merge(ct.map(fromRow), S.trades, 't', 'dt');
     if (!S.accounts.length) { S.accounts = defState().accounts; addQ('a', 'main'); }
-    if (pr && !first && !Q.p) { S.goals = pr.goals || {}; S.set = Object.assign(defState().set, pr.set); S.set.disp = 'R'; }
+    if (pr && !first && !Q.p) { S.goals = pr.goals || {}; S.set = Object.assign(defState().set, pr.set); S.set.disp = 'R'; if (!S.set.r80) { S.set.rUsd = 80; S.set.r80 = true; } }
     else Q.p = true;
     if (S.acc !== 'all' && !S.accounts.some(a => a.id === S.acc)) S.acc = 'all';
     localStorage.setItem(KEY, JSON.stringify(S)); saveQ();
@@ -498,7 +499,7 @@ function coachHtml() {
 /* ---------- money ---------- */
 const accOf = id => S.accounts.find(a => a.id === id) || S.accounts[0];
 // ★ 29 พ.ย. 69 ต้นสั่ง "เก็บเป็น +1R +1.5R +2R −1R แทนจำนวนเงิน" · บัญชีหน่วย R เก็บค่า R ตรงๆ · 1R = $ ตามตั้งค่า (ใช้แปลงตอนแสดงผลเท่านั้น)
-const rUsd = () => S.set.rUsd > 0 ? S.set.rUsd : 50;
+const rUsd = () => S.set.rUsd > 0 ? S.set.rUsd : 80;
 function conv(v, from) {
   const to = S.set.disp; if (from === to) return v;
   const usd = from === 'R' ? v * rUsd() : from === 'THB' ? v / S.set.fx : v;
@@ -988,7 +989,7 @@ function renderSet() {
     </div>
     <div class="grp">สกุลเงิน</div>
     <div class="list">
-      <div class="li"><span>1R = ? USD<small>ใช้แปลงไม้เก่าที่จดเป็นเงิน → R เท่านั้น (lot 0.05 × SL 10 = $50)</small></span><input type="number" id="sR" step="1" min="1" inputmode="decimal" value="${rUsd()}"></div>
+      <div class="li"><span>1R = ? USD<small>ใช้แปลงไม้เก่าที่จดเป็นเงิน → R เท่านั้น (1R = $80)</small></span><input type="number" id="sR" step="1" min="1" inputmode="decimal" value="${rUsd()}"></div>
       ${S.accounts.some(a => a.cur === 'THB') ? `<div class="li"><span>อัตราแลกเปลี่ยน<small>1 USD = ? บาท · ใช้แปลงตอนแสดงผลเท่านั้น</small></span><input type="number" id="sFx" step="0.01" min="1" inputmode="decimal" value="${S.set.fx}"></div>` : ''}
     </div>
     <div class="grp">บัญชีเทรด</div>
