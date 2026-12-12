@@ -183,7 +183,12 @@ svg text{fill:var(--mute);font-size:10px}
 .prev button{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.65);border-radius:50%;width:32px;height:32px}
 .full{position:fixed;inset:0;background:#000;z-index:30;display:none;align-items:center;justify-content:center}
 .full.on{display:flex}
-.full img{max-width:100%;max-height:100%}
+.fstrip{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior:contain}
+.fstrip::-webkit-scrollbar{display:none}
+.fstrip>div{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center}
+.fstrip img{max-width:100%;max-height:100%}
+.fnum{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#e8ecf5;padding:4px 12px;border-radius:12px;font-size:14px;font-weight:600;pointer-events:none}
+.fx{position:absolute;top:calc(8px + env(safe-area-inset-top));right:12px;border:0;background:rgba(0,0,0,.6);color:#e8ecf5;border-radius:50%;width:40px;height:40px;font-size:18px}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#e8ecf5;color:#0b0f18;padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:40;pointer-events:none}
 .toast.on{opacity:1}
 .sync{border:0;background:none;font-size:12px;font-weight:600;color:var(--mute);vertical-align:3px;padding:2px 4px}
@@ -238,7 +243,7 @@ svg text{fill:var(--mute);font-size:10px}
 </nav>
 
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
-<div class="full" id="full"><img id="fullImg" alt=""></div>
+<div class="full" id="full"><div class="fstrip" id="fstrip"></div><div class="fnum" id="fnum"></div><button class="fx" id="fx" aria-label="ปิด">✕</button></div>
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 
@@ -704,7 +709,7 @@ async function renderDay() {
       ${FEELQ.filter(([k]) => t[k]).map(([k, , , short]) => `<div class="txt"><b>${short}:</b> ${esc(t[k])}</div>`).join('')}
       ${t.lesson ? `<div class="txt"><b>บทเรียน:</b> ${esc(t.lesson)}</div>` : ''}`;
     box.appendChild(div);
-    if (t.img) imgsGet(t.id).then(bs => { for (const b of bs) if (b) { const im = document.createElement('img'); im.src = URL.createObjectURL(b); im.alt = 'ภาพไม้'; im.onclick = () => showFull(im.src); div.appendChild(im); } });
+    if (t.img) imgsGet(t.id).then(bs => { for (const b of bs) if (b) { const im = document.createElement('img'); im.src = URL.createObjectURL(b); im.alt = 'ภาพไม้'; im.onclick = () => showFull(im); div.appendChild(im); } });
   }
   $('#dayBack').onclick = () => { dayKey = null; render(); };
   if (VIEW) return;
@@ -724,8 +729,19 @@ async function renderDay() {
     });
   };
 }
-function showFull(src) { $('#fullImg').src = src; $('#full').classList.add('on'); }
-$('#full').onclick = () => $('#full').classList.remove('on');
+// ★ 13 ธ.ค. 69 ต้นขอ "เลื่อนดูรูปต่อกันได้เลย ไม่ต้องกดดูทีละรูป" → เต็มจอแบบปัดซ้าย-ขวา ทุกภาพของวันนั้น (เรียงตามไม้)
+function showFull(im) {
+  const all = [...document.querySelectorAll('.tr img')], i = Math.max(0, all.indexOf(im));
+  const st = $('#fstrip'), num = $('#fnum');
+  st.innerHTML = all.map((x, k) => `<div><img src="${x.src}" alt="ภาพไม้ ${k + 1}"></div>`).join('');
+  const upd = () => { num.textContent = all.length > 1 ? `${Math.round(st.scrollLeft / st.clientWidth) + 1} / ${all.length}` : ''; };
+  st.onscroll = upd;
+  $('#full').classList.add('on');
+  st.scrollLeft = i * st.clientWidth; upd();
+}
+const closeFull = () => { $('#full').classList.remove('on'); $('#fstrip').innerHTML = ''; };
+$('#fx').onclick = closeFull;
+$('#fstrip').onclick = e => { if (e.target.tagName !== 'IMG') closeFull(); };
 
 /* ---------- sheets ---------- */
 function openSheet(html) { $('#sheet').innerHTML = html; $('#ov').classList.add('on'); }
