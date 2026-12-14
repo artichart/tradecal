@@ -544,8 +544,8 @@ const visTrades = () => S.trades.filter(t => S.acc === 'all' || t.acc === S.acc)
 function dayMap() {
   const m = {};
   for (const t of visTrades()) {
-    const e = m[t.date] || (m[t.date] = { v: 0, n: 0, note: false });
-    e.v += tVal(t); e.n++; if (t.note || t.lesson || t.feel_before || t.feel_during || t.feel_after) e.note = true;
+    const e = m[t.date] || (m[t.date] = { v: 0, n: 0, l: 0, note: false });
+    e.v += tVal(t); e.n++; if (tVal(t) < 0) e.l++; if (t.note || t.lesson || t.feel_before || t.feel_during || t.feel_after) e.note = true;
   }
   return m;
 }
@@ -580,15 +580,17 @@ function goalCard(key, label, total) {
 // ★ 10 ธ.ค. 69 การ์ด ONE SHOT วันนี้: นับไม้ / R เทียบเป้า · ถึงเป้าหรือครบไม้ = บอกให้เลิก (ช่วยตอนจะกดเข้าไม้)
 function renderOS(m, tk) {
   const el = $('#osCard'); if (!el) return;
-  const e = m[tk] || { v: 0, n: 0 }, mx = S.set.osMax || 3, g = S.set.osGoalR || 3;
-  const v = e.v, usd = v * rUsd();
+  // ★ 14 ธ.ค. 69 ต้นสั่ง "สร้างกฎ Two-Loss Rule · แพ้ 2 ครั้งให้หยุด" (วันนี้แพ้ 12:50 + 14:05 แล้วเข้าไม้ที่ 4 ต่อ) · มาก่อนโควตา 3 ไม้
+  const e = m[tk] || { v: 0, n: 0, l: 0 }, mx = S.set.osMax || 3, g = S.set.osGoalR || 3, LMAX = 2;
+  const v = e.v, usd = v * rUsd(), l = e.l || 0;
   const st = v >= g ? ['w', '✅ ถึงเป้าแล้ว — เลิกเทรดวันนี้ · ถอนเงิน']
+    : l >= LMAX ? ['l', '🛑 แพ้ ' + l + ' ไม้แล้ว — Two-Loss Rule · หยุดวันนี้ ปิดแอป']
     : e.n >= mx ? ['l', '⛔ ครบ ' + mx + ' ไม้แล้ว — เลิกเทรดวันนี้']
-    : ['', 'เหลือ ' + (mx - e.n) + ' ไม้ · ขาดอีก ' + money(g - v)];
+    : ['', 'เหลือ ' + (mx - e.n) + ' ไม้ · ขาดอีก ' + money(g - v) + (l === 1 ? ' · ⚠️ แพ้แล้ว 1 — อีก 1 = หยุด' : '')];
   const ring = st[0] === 'w' ? ';outline:2px solid var(--win)' : st[0] === 'l' ? ';outline:2px solid var(--loss)' : '';
   const usdTxt = S.set.hide ? '' : ' · ' + (usd >= 0 ? '+' : '-') + '$' + Math.abs(usd).toFixed(0);
   el.innerHTML = `<div class="card" style="margin-bottom:14px${ring}">
-    <div class="lbl">🎯 ONE SHOT วันนี้ · ${mx} ไม้ · 1R = $${rUsd()} · RR 1:1</div>
+    <div class="lbl">🎯 ONE SHOT วันนี้ · ${mx} ไม้ · แพ้ ${LMAX} = หยุด · 1R = $${rUsd()} · RR 1:1</div>
     <div class="big num ${cls(v)}">${e.n}/${mx} ไม้ · ${money(v, { sign: true })} <small style="font-size:15px;color:var(--mute)">/ เป้า +${g}R ($${g * rUsd()})${usdTxt}</small></div>
     <div style="margin-top:6px;font-size:15px">${st[1]}</div></div>`;
 }
