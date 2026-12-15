@@ -762,8 +762,9 @@ function confirmSheet(msg, ok) {
 // ★ 19 พ.ย. 69 ต้นสั่ง "แก้เว็บ" → + 🌙 0030 · 🪤 หลอกแดก · BTG รวมเป็น 🏄 · V5 (แช่แข็ง) / ยืนไม่อยู่ ซ่อนจากช่องเลือก (ไม้เก่ายังแสดงชื่อ)
 //   คีย์ใหม่ moon/judas + session n30 ต้องรัน SQL ใน schema.sql ก่อน ไม่งั้นขึ้น "ส่งไม่ผ่าน" (ไม้ยังอยู่ในเครื่อง ส่งใหม่เองหลังรัน)
 // ★ 22 พ.ย. 69 ชื่อตรงกับ 4 สคริปต์ที่ใช้จริงบน TV (Night Watch FX · BTG EMA50 · V5 · Midnight030) · หลอกแดกเลิกใช้ = ซ่อนจากช่องเลือก
-const SYS = { garand: '🔥 Night Watch FX', surf: '🏄 BTG EMA50', moon: '🌙 Midnight030', judas: '🪤 หลอกแดก (เลิกใช้)', v5: '🗡 EMA50 Lightsaber V5', trap: '🪤 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
-const SYS_PICK = { garand: SYS.garand, surf: SYS.surf, v5: SYS.v5, moon: SYS.moon, manual: SYS.manual };
+// ★ 15 ธ.ค. 69 ต้นสั่ง "เปลี่ยนชื่อระบบ" → Midnight030 = 🦉 Owl Trading System (คีย์ DB ยังเป็น moon · ไม้เก่าขึ้นชื่อใหม่ด้วย) · ขึ้นบนสุดของช่องเลือก
+const SYS = { garand: '🔥 Night Watch FX', surf: '🏄 BTG EMA50', moon: '🦉 Owl Trading System', judas: '🪤 หลอกแดก (เลิกใช้)', v5: '🗡 EMA50 Lightsaber V5', trap: '🪤 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
+const SYS_PICK = { moon: SYS.moon, garand: SYS.garand, surf: SYS.surf, v5: SYS.v5, manual: SYS.manual };
 // ★ 5 พ.ย. 69 ต้นสั่ง "แก้ตลาดในแอป" → ช่องเลือกเหลือแค่รอบที่เทรดจริง (ลอนดอน · NY) · เช้า/12:30 ลบถาวร = นับเป็น "อื่นๆ"
 //   ไม้เก่าที่บันทึกเป็นเอเชียยังแสดงชื่อเดิมในรายงาน (คีย์ DB เดิม asia/eu/ny/other)
 // ★ 19 พ.ย. 69 รอบเทรดจริง: บ่าย 14–17 (คีย์ eu เดิม) · NY 21:30–23 · ตีครึ่ง 00:30–01:00 (คีย์ใหม่ n30)
