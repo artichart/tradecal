@@ -181,6 +181,11 @@ svg text{fill:var(--mute);font-size:10px}
 .prev{position:relative}
 .prev img{width:100%;border-radius:12px;height:110px;object-fit:cover;display:block}
 .prev button{position:absolute;top:6px;right:6px;border:0;background:rgba(0,0,0,.65);border-radius:50%;width:32px;height:32px}
+.prevs .cap,.tgrid .cap{font-size:12px;font-weight:600;color:var(--mute,#999);margin:0 0 4px 2px}
+.prevs .slot{display:flex;align-items:center;justify-content:center;height:110px;border:1.5px dashed var(--line);border-radius:12px;color:var(--accent);font-size:22px;font-weight:600}
+.prevs .slot input{display:none}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.tgrid img{margin-top:0;height:90px;max-height:90px}
 .full{position:fixed;inset:0;background:#000;z-index:30;display:none;align-items:center;justify-content:center}
 .full.on{display:flex}
 .fstrip{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior:contain}
@@ -296,9 +301,11 @@ async function imgGet(id) {
   if (r.error || !r.data) return null;
   if (!VIEW) imgPut(id, r.data).catch(() => {}); return r.data;
 }
+// ★ 17 ธ.ค. 69 ต้นขอ 6 ช่องมีชื่อ: Before H1 · M15 · M5 · After H1 · M15 · M5 (ช่อง 3–5 = <id>_3.._5 · ไม้เก่า 3 ภาพแรกไปอยู่ใต้ Before)
 // ★ 6 พ.ย. 69 ต้นขอ "เพิ่มรูปได้ซัก 3 รูป" → ช่อง 0 = <id> (เหมือนเดิม · ไม้เก่าใช้ได้) · ช่อง 1–2 = <id>_1 · <id>_2
 //   คลาวด์ยังเก็บ img = true/false อย่างเดียว (ไม่ต้องแก้ schema) · เครื่องใหม่ลองโหลดครบ 3 ช่อง · ช่องที่ไม่มีจำไว้ไม่ถามซ้ำ
-const IMGN = 3;
+const IMGN = 6;
+const SLOTN = ['Before H1', 'Before M15', 'Before M5', 'After H1', 'After M15', 'After M5'];
 const slotKey = (id, i) => i ? `${id}_${i}` : id;
 const imgMiss = new Set();
 async function imgsGet(id) {
@@ -711,7 +718,11 @@ async function renderDay() {
       ${FEELQ.filter(([k]) => t[k]).map(([k, , , short]) => `<div class="txt"><b>${short}:</b> ${esc(t[k])}</div>`).join('')}
       ${t.lesson ? `<div class="txt"><b>บทเรียน:</b> ${esc(t.lesson)}</div>` : ''}`;
     box.appendChild(div);
-    if (t.img) imgsGet(t.id).then(bs => { for (const b of bs) if (b) { const im = document.createElement('img'); im.src = URL.createObjectURL(b); im.alt = 'ภาพไม้'; im.onclick = () => showFull(im); div.appendChild(im); } });
+    if (t.img) imgsGet(t.id).then(bs => {
+      if (!bs.some(Boolean)) return;
+      const g = document.createElement('div'); g.className = 'tgrid'; div.appendChild(g);
+      bs.forEach((b, i) => { if (!b) return; const c = document.createElement('div'); c.innerHTML = `<div class="cap">${SLOTN[i]}</div>`; const im = document.createElement('img'); im.src = URL.createObjectURL(b); im.alt = SLOTN[i]; im.onclick = () => showFull(im); c.appendChild(im); g.appendChild(c); });
+    });
   }
   $('#dayBack').onclick = () => { dayKey = null; render(); };
   if (VIEW) return;
@@ -736,7 +747,7 @@ function showFull(im) {
   const all = [...document.querySelectorAll('.tr img')], i = Math.max(0, all.indexOf(im));
   const st = $('#fstrip'), num = $('#fnum');
   st.innerHTML = all.map((x, k) => `<div><img src="${x.src}" alt="ภาพไม้ ${k + 1}"></div>`).join('');
-  const upd = () => { num.textContent = all.length > 1 ? `${Math.round(st.scrollLeft / st.clientWidth) + 1} / ${all.length}` : ''; };
+  const upd = () => { const k = Math.round(st.scrollLeft / st.clientWidth); num.textContent = (all[k] && SLOTN.includes(all[k].alt) ? all[k].alt + ' · ' : '') + (all.length > 1 ? `${k + 1} / ${all.length}` : ''); };
   st.onscroll = upd;
   $('#full').classList.add('on');
   st.scrollLeft = i * st.clientWidth; upd();
@@ -834,7 +845,7 @@ function tradeForm(t) {
       <div class="chips" data-for="f_${k}">${FEELW.map(w => `<button type="button">${w}</button>`).join('')}</div></div>`).join('')}
     <div class="fld"><label for="fles">บทเรียน (ไม่ใส่ก็ได้)</label><textarea id="fles" placeholder="ได้อะไรจากไม้นี้">${esc(f.lesson)}</textarea></div>
     <div id="fprev"></div>
-    <label class="pick" id="fpick">＋ แนบภาพชาร์ต / ใบ MT4 <span class="mute" id="fcnt"></span><input type="file" accept="image/*" multiple id="ffile"></label>
+    <div class="sub">ภาพชาร์ต <span class="mute" id="fcnt"></span></div>
     <button class="btn" id="fsave">บันทึกไม้</button>`);
   const setSide = s => { side = s; $('#sp').classList.toggle('on', s === 'p'); $('#sl').classList.toggle('on', s === 'l'); };
   $('#rchips').querySelectorAll('button').forEach(b => b.onclick = () => { setSide(b.dataset.sd); $('#famt').value = b.dataset.r; $('#rchips').querySelectorAll('button').forEach(x => x.style.borderColor = x === b ? 'var(--accent)' : ''); });
@@ -847,21 +858,20 @@ function tradeForm(t) {
   }));
   const showPrev = () => {
     const n = slots.filter(Boolean).length;
-    $('#fprev').innerHTML = n ? `<div class="prevs">${slots.map((b, i) => b ? `<div class="prev"><img src="${URL.createObjectURL(b)}" alt="ภาพที่แนบ ${i + 1}"><button data-rm="${i}" aria-label="เอาภาพ ${i + 1} ออก">✕</button></div>` : '').join('')}</div>` : '';
-    $('#fpick').style.display = n >= IMGN ? 'none' : '';
+    $('#fprev').innerHTML = `<div class="prevs">${slots.map((b, i) => `<div><div class="cap">${SLOTN[i]}</div>${b
+      ? `<div class="prev"><img src="${URL.createObjectURL(b)}" alt="${SLOTN[i]}"><button data-rm="${i}" aria-label="เอาภาพ ${SLOTN[i]} ออก">✕</button></div>`
+      : `<label class="slot">＋<input type="file" accept="image/*" data-slot="${i}" aria-label="แนบภาพ ${SLOTN[i]}"></label>`}</div>`).join('')}</div>`;
     $('#fcnt').textContent = `(${n}/${IMGN})`;
     $('#fprev').querySelectorAll('[data-rm]').forEach(bt => bt.onclick = () => { const i = +bt.dataset.rm; slots[i] = null; dirty[i] = true; showPrev(); });
+    $('#fprev').querySelectorAll('[data-slot]').forEach(inp => inp.onchange = async e => {
+      const i = +inp.dataset.slot, file = e.target.files[0]; if (!file) return;
+      try { slots[i] = await shrink(file); dirty[i] = true; }
+      catch (er) { toast('เปิดภาพนี้ไม่ได้ ลองไฟล์ JPG/PNG'); }
+      showPrev();
+    });
   };
   showPrev();
   if (f.img) imgsGet(f.id).then(bs => { bs.forEach((b, i) => { if (b && !dirty[i]) slots[i] = b; }); showPrev(); });
-  $('#ffile').onchange = async e => {
-    for (const file of [...e.target.files]) {
-      const i = slots.findIndex(b => !b); if (i < 0) { toast(`แนบได้สูงสุด ${IMGN} ภาพ`); break; }
-      try { slots[i] = await shrink(file); dirty[i] = true; }
-      catch (er) { toast('เปิดภาพนี้ไม่ได้ ลองไฟล์ JPG/PNG'); }
-    }
-    e.target.value = ''; showPrev();
-  };
   $('#fsave').onclick = async () => {
     const amt = parseFloat($('#famt').value);
     if (!(amt >= 0) || isNaN(amt)) { toast('ใส่ผลเป็น R ก่อน'); $('#famt').focus(); return; }
