@@ -20,7 +20,7 @@ create table if not exists public.trades (
   time      text,
   pnl       numeric(12,2) not null,
   -- ฟิลด์วิเคราะห์ (ไม่ใส่ก็ได้)
-  system    text check (system in ('garand','v5','manual','surf','trap','moon','judas')),
+  system    text check (system in ('garand','v5','manual','surf','trap','moon','judas','cat')),
   session   text check (session in ('asia','eu','ny','other','n30')),
   side      text check (side in ('buy','sell')),
   lot       numeric(6,2),
@@ -80,7 +80,7 @@ alter table public.trades add column if not exists feel_after  text default '';
 
 -- ★ 19 พ.ย. 69 เพิ่มระบบ 🌙 0030 (moon) · 🪤 หลอกแดก (judas) · ช่วงเวลาตีครึ่ง (n30) — รันใน SQL Editor ครั้งเดียว:
 alter table public.trades drop constraint if exists trades_system_check;
-alter table public.trades add constraint trades_system_check check (system in ('garand','v5','manual','surf','trap','moon','judas'));
+alter table public.trades add constraint trades_system_check check (system in ('garand','v5','manual','surf','trap','moon','judas','cat'));
 alter table public.trades drop constraint if exists trades_session_check;
 alter table public.trades add constraint trades_session_check check (session in ('asia','eu','ny','other','n30'));
 
@@ -122,3 +122,7 @@ create policy charts_coach_read on storage.objects for select to authenticated
 -- ---------- 29 พ.ย. 69: บัญชีหน่วย R (+1R / −1R) ----------
 alter table public.accounts drop constraint if exists accounts_cur_check;
 alter table public.accounts add constraint accounts_cur_check check (cur in ('USD','THB','R'));
+
+-- ---------- ★ 18 ธ.ค. 69 เพิ่มระบบ 🐈 Numchok (cat) — รันใน SQL Editor ครั้งเดียว (รันซ้ำได้) ----------
+alter table public.trades drop constraint if exists trades_system_check;
+alter table public.trades add constraint trades_system_check check (system in ('garand','v5','manual','surf','trap','moon','judas','cat'));

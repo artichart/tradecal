@@ -390,6 +390,7 @@ async function flush() {
   if (VIEW || !me || flushing || !qLen()) return syncDot();
   if (!navigator.onLine) { syncMsg = 'ออฟไลน์ · รอส่ง'; return syncDot(); }
   flushing = true; syncDot();
+  let held = '';
   try {
     let ids = Q.a.slice();
     const accs = S.accounts.filter(a => ids.includes(a.id)).map(a => ({ user_id: me.id, id: a.id, name: a.name, cur: a.cur }));
@@ -400,6 +401,15 @@ async function flush() {
     if (rows.length) {
       let r = await sb.from('trades').upsert(rows);
       if (r.error && /feel_/.test(r.error.message || '')) { noFeelCol = true; r = await sb.from('trades').upsert(S.trades.filter(t => ids.includes(t.id)).map(toRow)); }
+      // ฐานข้อมูลยังไม่รู้จักระบบใหม่ (cat) → ส่งไม้อื่นไปก่อน · ไม้แมวรอในคิว ไม่ทำให้ทั้งคิวค้าง
+      if (r.error && /trades_system_check/.test(r.error.message || '')) {
+        const wait = S.trades.filter(t => ids.includes(t.id) && t.system === 'cat').map(t => t.id);
+        if (wait.length) {
+          ids = ids.filter(id => !wait.includes(id)); held = `ไม้ 🐈 ${wait.length} ไม้รอส่ง · ต้องรัน SQL ใน Supabase ก่อน`;
+          const rest = S.trades.filter(t => ids.includes(t.id)).map(toRow);
+          r = rest.length ? await sb.from('trades').upsert(rest) : { error: null };
+        }
+      }
       if (r.error) throw r.error;
     }
     taken('t', ids);
@@ -418,7 +428,7 @@ async function flush() {
       try { await ok(sb.from('prefs').upsert({ user_id: me.id, goals: S.goals, set: S.set, updated_at: new Date().toISOString() })); }
       catch (e) { Q.p = true; saveQ(); throw e; }
     }
-    lastSync = new Date(); syncMsg = '';
+    lastSync = new Date(); syncMsg = held;
   } catch (e) { syncMsg = 'ส่งไม่ผ่าน: ' + (e.message || e); }
   flushing = false; syncDot();
   if (qLen() && !syncMsg) soon();
@@ -774,8 +784,9 @@ function confirmSheet(msg, ok) {
 //   คีย์ใหม่ moon/judas + session n30 ต้องรัน SQL ใน schema.sql ก่อน ไม่งั้นขึ้น "ส่งไม่ผ่าน" (ไม้ยังอยู่ในเครื่อง ส่งใหม่เองหลังรัน)
 // ★ 22 พ.ย. 69 ชื่อตรงกับ 4 สคริปต์ที่ใช้จริงบน TV (Night Watch FX · BTG EMA50 · V5 · Midnight030) · หลอกแดกเลิกใช้ = ซ่อนจากช่องเลือก
 // ★ 15 ธ.ค. 69 ต้นสั่ง "เปลี่ยนชื่อระบบ" → Midnight030 = 🦉 Owl Trading System (คีย์ DB ยังเป็น moon · ไม้เก่าขึ้นชื่อใหม่ด้วย) · ขึ้นบนสุดของช่องเลือก
-const SYS = { garand: '🔥 Night Watch FX', surf: '🏄 BTG EMA50', moon: '🦉 Owl Trading System', judas: '🪤 หลอกแดก (เลิกใช้)', v5: '🗡 EMA50 Lightsaber V5', trap: '🪤 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
-const SYS_PICK = { moon: SYS.moon, garand: SYS.garand, surf: SYS.surf, v5: SYS.v5, manual: SYS.manual };
+// ★ 18 ธ.ค. 69 ต้นสั่ง "เพิ่ม Numchok" → cat (ต้องรัน SQL ท้าย supabase/schema.sql หนึ่งครั้ง)
+const SYS = { cat: '🐈 Numchok', garand: '🔥 Night Watch FX', surf: '🏄 BTG EMA50', moon: '🦉 Owl Trading System', judas: '🪤 หลอกแดก (เลิกใช้)', v5: '🗡 EMA50 Lightsaber V5', trap: '🪤 ยืนไม่อยู่ (BTG)', manual: 'นอกระบบ' };
+const SYS_PICK = { cat: SYS.cat, moon: SYS.moon, garand: SYS.garand, surf: SYS.surf, v5: SYS.v5, manual: SYS.manual };
 // ★ 5 พ.ย. 69 ต้นสั่ง "แก้ตลาดในแอป" → ช่องเลือกเหลือแค่รอบที่เทรดจริง (ลอนดอน · NY) · เช้า/12:30 ลบถาวร = นับเป็น "อื่นๆ"
 //   ไม้เก่าที่บันทึกเป็นเอเชียยังแสดงชื่อเดิมในรายงาน (คีย์ DB เดิม asia/eu/ny/other)
 // ★ 19 พ.ย. 69 รอบเทรดจริง: บ่าย 14–17 (คีย์ eu เดิม) · NY 21:30–23 · ตีครึ่ง 00:30–01:00 (คีย์ใหม่ n30)
