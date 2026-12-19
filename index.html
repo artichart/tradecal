@@ -263,7 +263,7 @@ function defState() {
     acc: 'all',
     trades: [],
     goals: {},
-    set: { disp: 'R', fx: 33, rUsd: 50, showCount: false, hide: false, weekends: false, osMax: 3, osGoalR: 3 }
+    set: { disp: 'R', fx: 33, rUsd: 60, showCount: false, hide: false, weekends: false, osMax: 3, osGoalR: 3 }
   };
 }
 let S;
@@ -271,7 +271,9 @@ try { S = JSON.parse(localStorage.getItem(KEY)) || defState(); } catch (e) { S =
 S = Object.assign(defState(), S); S.set = Object.assign(defState().set, S.set);
 if (!S.set.r100) { S.set.rUsd = 100; S.set.r100 = S.set.r80 = true; }   // ★ 1 ธ.ค. 69 ต้นสั่ง "R = 80$"
 // ★ 10 ธ.ค. 69 ต้นสั่ง ONE SHOT ใหม่: "วันละ 3 ไม้ · risk 50$ · เป้า 150$ ถึงเป้าแล้วเลิก · RR 1:1 · ช่วงนี้ปั้นพอร์ต" → 1R = $50 · เป้าวัน 3R
-const osMig = () => { if (!S.set.r50) { S.set.rUsd = 50; S.set.osMax = 3; S.set.osGoalR = 3; S.set.r50 = true; } };
+const osMig = () => { if (!S.set.r50) { S.set.rUsd = 50; S.set.osMax = 3; S.set.osGoalR = 3; S.set.r50 = true; }
+  // ★ 19 ธ.ค. 69 ต้นสั่ง "1R = 60$" (ทุน $3,000 × 2% · แมว 0.06 lot · SL 10) · ทำครั้งเดียว แก้เองในตั้งค่าได้
+  if (!S.set.r60) { S.set.rUsd = 60; S.set.r60 = true; } };
 osMig();
 S.set.disp = 'R';   // ★ 29 พ.ย. 69 ต้นสั่ง: เอาบาท/ดอลออก · แสดงเป็น R อย่างเดียว (ไม้เก่าที่เก็บเป็นเงิน แปลงด้วย 1R / อัตรา)
 // ★ 22 พ.ย. 69 โหมดโค้ช: VIEW = ลูกศิษย์ที่กำลังดู · S ถูกสลับเป็นข้อมูลลูกศิษย์ชั่วคราว (MYS = ของเรา) · ห้ามเขียนอะไรลงเครื่อง/คลาวด์
@@ -1049,7 +1051,7 @@ function renderSet() {
     </div>
     <div class="grp">สกุลเงิน</div>
     <div class="list">
-      <div class="li"><span>1R = ? USD<small>ใช้แปลงไม้เก่าที่จดเป็นเงิน → R เท่านั้น (ตอนนี้ 1R = $50 · ONE SHOT 10 ธ.ค.)</small></span><input type="number" id="sR" step="1" min="1" inputmode="decimal" value="${rUsd()}"></div>
+      <div class="li"><span>1R = ? USD<small>ใช้แปลงไม้เก่าที่จดเป็นเงิน → R เท่านั้น (1R = $60 ตั้งแต่ 19 ธ.ค.)</small></span><input type="number" id="sR" step="1" min="1" inputmode="decimal" value="${rUsd()}"></div>
       ${S.accounts.some(a => a.cur === 'THB') ? `<div class="li"><span>อัตราแลกเปลี่ยน<small>1 USD = ? บาท · ใช้แปลงตอนแสดงผลเท่านั้น</small></span><input type="number" id="sFx" step="0.01" min="1" inputmode="decimal" value="${S.set.fx}"></div>` : ''}
     </div>
     <div class="grp">บัญชีเทรด</div>
