@@ -263,7 +263,7 @@ function defState() {
     acc: 'all',
     trades: [],
     goals: {},
-    set: { disp: 'R', fx: 33, rUsd: 60, showCount: false, hide: false, weekends: false, osMax: 3, osGoalR: 3 }
+    set: { disp: 'R', fx: 33, rUsd: 60, showCount: false, hide: false, weekends: false, osMax: 2, osGoalR: 2 }
   };
 }
 let S;
@@ -273,7 +273,9 @@ if (!S.set.r100) { S.set.rUsd = 100; S.set.r100 = S.set.r80 = true; }   // ★ 1
 // ★ 10 ธ.ค. 69 ต้นสั่ง ONE SHOT ใหม่: "วันละ 3 ไม้ · risk 50$ · เป้า 150$ ถึงเป้าแล้วเลิก · RR 1:1 · ช่วงนี้ปั้นพอร์ต" → 1R = $50 · เป้าวัน 3R
 const osMig = () => { if (!S.set.r50) { S.set.rUsd = 50; S.set.osMax = 3; S.set.osGoalR = 3; S.set.r50 = true; }
   // ★ 19 ธ.ค. 69 ต้นสั่ง "1R = 60$" (ทุน $3,000 × 2% · แมว 0.06 lot · SL 10) · ทำครั้งเดียว แก้เองในตั้งค่าได้
-  if (!S.set.r60) { S.set.rUsd = 60; S.set.r60 = true; } };
+  if (!S.set.r60) { S.set.rUsd = 60; S.set.r60 = true; }
+  // ★ 19 ธ.ค. 69 ต้นสั่ง "แก้การ์ดเป็น 2 ไม้ เป้า +2R" (ตรงกระดาน: วันละ 2 ไม้ · RR 1:1)
+  if (!S.set.os2) { S.set.osMax = 2; S.set.osGoalR = 2; S.set.os2 = true; } };
 osMig();
 S.set.disp = 'R';   // ★ 29 พ.ย. 69 ต้นสั่ง: เอาบาท/ดอลออก · แสดงเป็น R อย่างเดียว (ไม้เก่าที่เก็บเป็นเงิน แปลงด้วย 1R / อัตรา)
 // ★ 22 พ.ย. 69 โหมดโค้ช: VIEW = ลูกศิษย์ที่กำลังดู · S ถูกสลับเป็นข้อมูลลูกศิษย์ชั่วคราว (MYS = ของเรา) · ห้ามเขียนอะไรลงเครื่อง/คลาวด์
@@ -600,7 +602,7 @@ function goalCard(key, label, total) {
 function renderOS(m, tk) {
   const el = $('#osCard'); if (!el) return;
   // ★ 14 ธ.ค. 69 ต้นสั่ง "สร้างกฎ Two-Loss Rule · แพ้ 2 ครั้งให้หยุด" (วันนี้แพ้ 12:50 + 14:05 แล้วเข้าไม้ที่ 4 ต่อ) · มาก่อนโควตา 3 ไม้
-  const e = m[tk] || { v: 0, n: 0, l: 0 }, mx = S.set.osMax || 3, g = S.set.osGoalR || 3, LMAX = 2;
+  const e = m[tk] || { v: 0, n: 0, l: 0 }, mx = S.set.osMax || 2, g = S.set.osGoalR || 2, LMAX = 2;
   const v = e.v, usd = v * rUsd(), l = e.l || 0;
   const st = v >= g ? ['w', '✅ ถึงเป้าแล้ว — เลิกเทรดวันนี้ · ถอนเงิน']
     : l >= LMAX ? ['l', '🛑 แพ้ ' + l + ' ไม้แล้ว — Two-Loss Rule · หยุดวันนี้ ปิดแอป']
